@@ -156,6 +156,10 @@ func (a *App) runVerify(ctx context.Context, args []string) int {
 			fmt.Fprintf(a.Stdout, "policy: blocked artifact %q — %s (%s)\n", v.Detail, v.Name, v.ID)
 		case "not_allowlisted":
 			fmt.Fprintf(a.Stdout, "policy: publisher not in the allowlist — %s (%s)\n", v.Name, v.ID)
+		case "unlocked_artifact":
+			_, _ = fmt.Fprintf(a.Stdout, "policy: artifact not in the lockfile — %s (%s)\n", v.Name, v.ID)
+		case "removed_artifact":
+			_, _ = fmt.Fprintf(a.Stdout, "policy: locked artifact removed — %s (%s)\n", v.Name, v.ID)
 		case "signature":
 			fmt.Fprintf(a.Stdout, "policy: signature — %s\n", v.Detail)
 		default:
