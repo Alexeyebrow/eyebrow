@@ -29,6 +29,11 @@ type Policy struct {
 	// routinely; the lockfile still records the hashes for the audit trail. Off by
 	// default — eyebrow's usual contract is that any drift fails.
 	AllowContentDrift bool `json:"allowContentDrift,omitempty"`
+	// FailOnInventoryChange fails an artifact present now but not in the
+	// lockfile (unlocked_artifact) and one in the lockfile but gone now
+	// (removed_artifact). Without it, allowContentDrift lets both pass: a new
+	// skill nobody reviewed, or a deleted guard hook. Off by default.
+	FailOnInventoryChange bool `json:"failOnInventoryChange,omitempty"`
 	// IgnoreRules suppresses specific rule IDs (accepted false positives).
 	IgnoreRules []string `json:"ignoreRules,omitempty"`
 	// Mutes suppresses rule IDs like IgnoreRules but records a rationale and the
@@ -115,7 +120,7 @@ func (p Policy) Normalize() Policy {
 
 // Violation is a single reason the gate failed.
 type Violation struct {
-	Kind     string           `json:"kind"` // finding|unapproved|quarantined|frozen_drift|blocked_publisher|blocked_artifact|not_allowlisted
+	Kind     string           `json:"kind"` // finding|unapproved|quarantined|frozen_drift|blocked_publisher|blocked_artifact|not_allowlisted|unlocked_artifact|removed_artifact
 	ID       string           `json:"id,omitempty"`
 	Name     string           `json:"name,omitempty"`
 	RuleID   string           `json:"ruleId,omitempty"`
@@ -265,6 +270,19 @@ func Evaluate(p Policy, locked, current lockfile.Lockfile) Result {
 				violations = append(violations, Violation{
 					Kind: "frozen_drift", ID: e.ID, Name: e.Name, Detail: string(classes[e.ID]),
 				})
+			}
+		}
+	}
+
+	if p.FailOnInventoryChange {
+		for _, e := range current.Artifacts {
+			if classes[e.ID] == lockfile.DriftClassAdded {
+				violations = append(violations, Violation{Kind: "unlocked_artifact", ID: e.ID, Name: e.Name})
+			}
+		}
+		for _, e := range locked.Artifacts {
+			if classes[e.ID] == lockfile.DriftClassRemoved {
+				violations = append(violations, Violation{Kind: "removed_artifact", ID: e.ID, Name: e.Name})
 			}
 		}
 	}

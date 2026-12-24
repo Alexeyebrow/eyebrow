@@ -323,3 +323,32 @@ func TestEvaluateUnchangedHashStillGatesNonSkills(t *testing.T) {
 		t.Fatal("an MCP server that gains a host must fail even with the same content hash")
 	}
 }
+
+func kinds(r Result) map[string]string {
+	m := map[string]string{}
+	for _, v := range r.Violations {
+		m[v.Name] = v.Kind
+	}
+	return m
+}
+
+// Under allowContentDrift only violations fail the gate, so an artifact that
+// appears or disappears would pass. FailOnInventoryChange makes both fail.
+func TestEvaluateFailOnInventoryChange(t *testing.T) {
+	locked := lf(entry("kept", false), entry("gone", false))
+	current := lf(entry("kept", false), entry("new", false))
+	p := Policy{AllowContentDrift: true, FailOnInventoryChange: true}
+	got := kinds(Evaluate(p, locked, current))
+	want := map[string]string{"new": "unlocked_artifact", "gone": "removed_artifact"}
+	if len(got) != len(want) || got["new"] != want["new"] || got["gone"] != want["gone"] {
+		t.Fatalf("violations = %v, want %v", got, want)
+	}
+}
+
+func TestEvaluateInventoryChangeOffByDefault(t *testing.T) {
+	locked := lf(entry("gone", false))
+	current := lf(entry("new", false))
+	if res := Evaluate(Policy{AllowContentDrift: true}, locked, current); !res.OK() {
+		t.Fatalf("inventory change must be inert unless FailOnInventoryChange is set: %+v", res.Violations)
+	}
+}
